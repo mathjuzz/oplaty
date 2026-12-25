@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Kalendarz opłat</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="description" content="Miesięczny kalendarz stałych opłat i subskrypcji.">
+<meta name="theme-color" content="#f3f0f8" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#15101c" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Opłaty">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="nav row">
+    <button id="prev" class="round" aria-label="Poprzedni miesiąc" title="Poprzedni miesiąc (strzałka w lewo)"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button id="next" class="round" aria-label="Następny miesiąc" title="Następny miesiąc (strzałka w prawo)"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+  </div>
+  <div id="dock">
+    <button id="today" title="Wróć do dziś (T)">Dziś</button>
+    <button id="add" title="Nowa opłata (N)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Dodaj opłatę</button>
+    <button id="gear" aria-label="Ustawienia" title="Synchronizacja i kopia zapasowa"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><i id="dot" hidden></i></button>
+  </div>
+</header>
+
+<main>
+  <section id="sum" aria-label="Podsumowanie"><b id="total"></b><p id="totalSub"></p><div id="bar" aria-hidden="true"></div><small id="barNote"></small></section>
+  <section id="cal" aria-label="Kalendarz">
+    <div class="wd" aria-hidden="true"><i>pon</i><i>wt</i><i>śr</i><i>czw</i><i>pt</i><i>sob</i><i>ndz</i></div>
+    <div id="grid"></div>
+  </section>
+  <section id="side"><div id="list"></div><p id="avg"></p></section>
+</main>
+
+<dialog id="set" aria-labelledby="setTitle"><div class="pane">
+  <div class="top"><h2 id="setTitle">Ustawienia</h2><button type="button" class="round x" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <section id="syncOn" hidden>
+    <h2>Synchronizacja włączona</h2>
+    <p id="syncInfo" class="note"></p>
+    <div class="row"><button id="syncNow" class="soft">Synchronizuj teraz</button><button id="syncOff" class="del">Odłącz to urządzenie</button></div>
+    <p class="note">Zgubione urządzenie? <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">Usuń jego token na GitHubie</a>, a straci dostęp.</p>
+  </section>
+  <section id="syncSetup">
+    <h2>Ten sam kalendarz na telefonie i komputerze</h2>
+    <p class="note">Opłaty zapiszą się w prywatnym repozytorium na Twoim GitHubie. Powtórz krok 2 i 3 na każdym urządzeniu.</p>
+    <ol>
+      <li><a href="https://github.com/new?name=oplaty-dane&visibility=private" target="_blank" rel="noopener">Utwórz repozytorium</a> <b>oplaty-dane</b>. Zaznacz <b>Private</b> i dodaj plik README.</li>
+      <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Utwórz token</a>: „Only select repositories”, wybierz <b>oplaty-dane</b>, a w uprawnieniach ustaw <b>Contents</b> na „Read and write”.</li>
+      <li>Wklej token poniżej. Zostanie tylko w tym urządzeniu.</li>
+    </ol>
+    <form id="syncForm" novalidate>
+      <div class="two">
+        <label>Login GitHub<input id="ghUser" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <label>Repozytorium<input id="ghRepo" autocomplete="off" autocapitalize="none" spellcheck="false" value="oplaty-dane"></label>
+      </div>
+      <label>Token<input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_..."></label>
+      <p id="syncErr" class="err" role="alert"></p>
+      <button class="main" id="syncGo">Połącz</button>
+    </form>
+  </section>
+  <section>
+    <h2>Kopia zapasowa</h2>
+    <p id="backupInfo" class="note"></p>
+    <div class="row">
+      <button id="export" class="soft">Zapisz kopię</button>
+      <button id="import" class="soft">Wczytaj kopię</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+    </div>
+  </section>
+  <section><button id="wipe" class="del">Usuń dane z tego urządzenia</button></section>
+</div></dialog>
+
+<dialog id="sheet" aria-labelledby="sheetTitle"><div id="sheetBody" class="pane"></div></dialog>
+
+<dialog id="form" aria-labelledby="formTitle">
+  <form id="f" novalidate>
+    <div class="top"><h2 id="formTitle"></h2><button type="button" class="round x" aria-label="Zamknij"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="who">
+      <button type="button" id="iconBtn" aria-label="Zmień ikonę" aria-expanded="false"></button>
+      <label class="grow">Nazwa<input id="name" autocomplete="off" maxlength="60" placeholder="np. Netflix"></label>
+    </div>
+    <div id="picker" hidden>
+      <input id="iconSearch" type="search" placeholder="Szukaj ikony" aria-label="Szukaj ikony" autocomplete="off">
+      <div id="icons"></div>
+      <div class="row">
+        <button type="button" id="ownIcon" class="soft">Własny obrazek</button>
+        <button type="button" id="letterIcon" class="soft">Pierwsza litera</button>
+        <input id="iconFile" type="file" accept="image/*" hidden>
+      </div>
+    </div>
+    <div class="two">
+      <label>Kwota<input id="amount" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+      <label>Waluta<select id="cur"><option value="PLN">zł</option><option value="EUR">€</option><option value="USD">$</option><option value="GBP">£</option></select></label>
+    </div>
+    <label id="scopeBox" hidden>Nowa kwota obowiązuje<select id="scope">
+      <option value="fwd">od tego terminu w przód</option>
+      <option value="one">tylko w tym terminie</option>
+      <option value="all">we wszystkich terminach, także minionych</option></select></label>
+    <label>Powtarzanie<select id="freq">
+      <option value="m1">co miesiąc</option><option value="once">jednorazowo</option><option value="w1">co tydzień</option><option value="w2">co 2 tygodnie</option><option value="w4">co 4 tygodnie</option><option value="m2">co 2 miesiące</option><option value="m3">co kwartał</option><option value="m6">co pół roku</option><option value="m12">co rok</option></select></label>
+    <div class="two">
+      <label><span id="startLabel">Pierwsza płatność</span><input id="start" type="date"></label>
+      <label id="endBox">Koniec (opcjonalnie)<input id="end" type="date"></label>
+    </div>
+    <label>Notatka (opcjonalnie)<input id="note" autocomplete="off" maxlength="200" placeholder="np. dzielone z bratem"></label>
+    <p id="err" class="err" role="alert"></p>
+    <button class="main">Zapisz</button>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+<script src="icons.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
